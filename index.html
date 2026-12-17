@@ -22,6 +22,18 @@
       100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(15, 118, 110, 0); }
     }
     .call-pulse { animation: pulseRing 1.8s infinite; }
+    .wa-wallpaper {
+      background-color: #EFEAE2;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cg fill='%23008069' fill-opacity='0.055'%3E%3Ccircle cx='12' cy='12' r='1.8'/%3E%3Ccircle cx='44' cy='20' r='1.4'/%3E%3Crect x='26' y='36' width='5' height='5' rx='1.5' transform='rotate(20 28.5 38.5)'/%3E%3Cpath d='M10 48c3-3 7-3 10 0M42 46l4-3 2 5z' stroke='%23008069' stroke-opacity='0.05' stroke-width='1.2' fill='none'/%3E%3C/g%3E%3C/svg%3E");
+    }
+    .wa-bubble-in { position: relative; }
+    .wa-bubble-out { position: relative; background-color: #D9FDD3; }
+    @media (max-width: 1023px) {
+      #waChatGrid.wa-chat-open #waChatSidebar { display: none; }
+      #waChatGrid:not(.wa-chat-open) #waChatPane { display: none; }
+      #waCallGrid.wa-call-contacts #waCallHistoryCol { display: none; }
+      #waCallGrid:not(.wa-call-contacts) #waCallContactsCol { display: none; }
+    }
   </style>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js"></script>
@@ -294,40 +306,62 @@
 
         <!-- VIEW: CHAT ANTAR-PENGGUNA -->
         <section id="view-chat" class="view-section hidden">
-          <div class="bg-white border border-slate-200 rounded-2xl overflow-hidden grid grid-cols-1 lg:grid-cols-3 min-h-[540px]">
-            <!-- Daftar Ruang Chat -->
-            <div class="border-b lg:border-b-0 lg:border-r border-slate-200 flex flex-col">
-              <div class="p-4 border-b border-slate-200 flex items-center justify-between">
-                <h3 class="text-sm font-bold text-slate-900">Percakapan Internal</h3>
-                <span class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-medium">Real-Time</span>
+          <div id="waChatGrid" class="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs grid grid-cols-1 lg:grid-cols-[340px_1fr] h-[calc(100vh-148px)] min-h-[540px] max-h-[760px]">
+            <!-- Panel Kiri: Daftar Chat (WhatsApp Web / Mobile List) -->
+            <div id="waChatSidebar" class="bg-white lg:border-r border-slate-200 flex flex-col min-h-0 h-full">
+              <!-- Header Kiri -->
+              <div class="px-4 py-3 bg-[#008069] lg:bg-[#F0F2F5] text-white lg:text-slate-900 border-b border-slate-200/70 flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <h3 class="text-base font-bold tracking-tight">Chat Tim</h3>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-white/15 lg:bg-emerald-100 text-white lg:text-emerald-800 font-semibold">
+                    <span class="w-1.5 h-1.5 rounded-full bg-[#25D366]"></span>
+                    <span>Live</span>
+                  </span>
+                </div>
               </div>
-              <div class="p-3 border-b border-slate-200 bg-slate-50/70">
-                <p class="text-[11px] font-semibold text-slate-500 mb-2">Klik Ikon User untuk Chat 1-on-1</p>
+
+              <!-- Search Bar WhatsApp -->
+              <div class="p-2.5 bg-white border-b border-slate-100 shrink-0">
+                <div class="relative">
+                  <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                  <input id="waChatSearchInput" type="text" placeholder="Cari atau mulai chat baru..." oninput="renderChat()" class="w-full pl-9 pr-3 py-1.5 text-xs sm:text-sm bg-[#F0F2F5] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#00A884]/40 placeholder:text-slate-500" />
+                </div>
+              </div>
+
+              <!-- Ikon Kontak Cepat (Status-style horizontal strip) -->
+              <div class="px-3 py-2 border-b border-slate-100 bg-white shrink-0">
+                <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-400 mb-1.5">Mulai Chat 1-on-1</p>
                 <div id="chatUserIconsRow" class="flex items-center gap-2.5 overflow-x-auto pb-1 scrollbar-thin"></div>
               </div>
-              <div id="chatRoomList" class="divide-y divide-slate-100 overflow-y-auto max-h-64 lg:max-h-[380px] scrollbar-thin"></div>
+
+              <!-- Daftar Percakapan -->
+              <div id="chatRoomList" class="flex-1 divide-y divide-slate-100 overflow-y-auto scrollbar-thin"></div>
             </div>
 
-            <!-- Ruang Pesan Aktif -->
-            <div class="lg:col-span-2 flex flex-col bg-slate-50/50">
-              <div id="chatHeader" class="p-4 bg-white border-b border-slate-200 flex items-center justify-between gap-3"></div>
-              <div id="chatMessagesList" class="flex-1 p-4 space-y-3 overflow-y-auto max-h-[360px] scrollbar-thin"></div>
-              <div class="p-3 bg-white border-t border-slate-200 space-y-2">
-                <div class="flex flex-wrap items-center gap-2">
-                  <button type="button" id="shareJadwalToChatBtn" class="px-2.5 py-1 text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg flex items-center gap-1">
-                    <i data-lucide="calendar-plus" class="w-3.5 h-3.5 text-teal-700"></i>
-                    <span>Sisipkan Kartu Jadwal</span>
+            <!-- Panel Kanan: Ruang Pesan Aktif -->
+            <div id="waChatPane" class="flex flex-col min-h-0 h-full wa-wallpaper">
+              <div id="chatHeader" class="px-3 sm:px-4 py-2.5 bg-[#008069] lg:bg-[#F0F2F5] text-white lg:text-slate-900 border-b border-slate-200/70 flex items-center justify-between gap-2 shrink-0"></div>
+
+              <div id="chatMessagesList" class="flex-1 px-3 sm:px-6 py-4 space-y-2 overflow-y-auto scrollbar-thin"></div>
+
+              <!-- Bar Input Pesan WhatsApp -->
+              <div class="px-2.5 sm:px-4 py-2 bg-[#F0F2F5] border-t border-slate-200/80 space-y-1.5 shrink-0">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <button type="button" id="shareJadwalToChatBtn" class="px-2.5 py-1 text-[11px] font-medium bg-white hover:bg-emerald-50 text-slate-700 border border-slate-200/80 rounded-full flex items-center gap-1 shadow-2xs transition">
+                    <i data-lucide="calendar-plus" class="w-3.5 h-3.5 text-[#008069]"></i>
+                    <span>Kartu Jadwal</span>
                   </button>
-                  <button type="button" id="shareTokohToChatBtn" class="px-2.5 py-1 text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg flex items-center gap-1">
-                    <i data-lucide="user-check" class="w-3.5 h-3.5 text-teal-700"></i>
-                    <span>Sisipkan Profil Tokoh</span>
+                  <button type="button" id="shareTokohToChatBtn" class="px-2.5 py-1 text-[11px] font-medium bg-white hover:bg-emerald-50 text-slate-700 border border-slate-200/80 rounded-full flex items-center gap-1 shadow-2xs transition">
+                    <i data-lucide="user-check" class="w-3.5 h-3.5 text-[#008069]"></i>
+                    <span>Profil Tokoh</span>
                   </button>
                 </div>
                 <form id="chatSendForm" class="flex items-center gap-2">
-                  <input id="chatMessageInput" type="text" placeholder="Tulis pesan koordinasi..." class="flex-1 px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600" />
-                  <button type="submit" class="px-4 py-2 bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold rounded-xl flex items-center gap-1.5 transition">
-                    <i data-lucide="send" class="w-4 h-4"></i>
-                    <span class="hidden sm:inline">Kirim</span>
+                  <input id="chatMessageInput" type="text" placeholder="Ketik pesan..." class="flex-1 px-4 py-2.5 text-sm bg-white border border-slate-200/80 rounded-full focus:outline-none focus:ring-2 focus:ring-[#00A884]/40 placeholder:text-slate-400 shadow-2xs" />
+                  <button type="submit" class="w-10 h-10 bg-[#00A884] hover:bg-[#008069] text-white rounded-full flex items-center justify-center shrink-0 shadow-xs transition" title="Kirim Pesan">
+                    <i data-lucide="send-horizontal" class="w-4 h-4"></i>
                   </button>
                 </form>
               </div>
@@ -336,26 +370,45 @@
         </section>
 
         <!-- VIEW: TELEPON VOIP ANTAR-PENGGUNA -->
-        <section id="view-telepon" class="view-section hidden space-y-6">
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <!-- Direktori Kontak Internal -->
-            <div class="bg-white border border-slate-200 rounded-2xl p-5">
-              <div class="flex items-center justify-between mb-4">
-                <div>
-                  <h3 class="text-sm font-bold text-slate-900">Direktori Panggilan Internal (VoIP)</h3>
-                  <p class="text-xs text-slate-500">Panggilan suara aman dalam aplikasi tanpa ekspos nomor pribadi</p>
-                </div>
+        <section id="view-telepon" class="view-section hidden">
+          <div class="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
+            <!-- Header WhatsApp Calls -->
+            <div class="px-4 py-3 bg-[#008069] lg:bg-[#F0F2F5] text-white lg:text-slate-900 border-b border-slate-200/70 flex items-center justify-between gap-3">
+              <div>
+                <h3 class="text-base font-bold tracking-tight">Panggilan</h3>
+                <p class="text-[11px] text-white/80 lg:text-slate-500">Suara internal terenkripsi (VoIP) &bull; Tanpa ekspos nomor pribadi</p>
               </div>
-              <div id="voipContactsList" class="space-y-3"></div>
+              <span class="inline-flex items-center gap-1 text-[10px] px-2.5 py-1 rounded-full bg-white/15 lg:bg-emerald-100 text-white lg:text-emerald-800 font-semibold shrink-0">
+                <i data-lucide="lock" class="w-3 h-3"></i>
+                <span>Aman</span>
+              </span>
             </div>
 
-            <!-- Riwayat Panggilan -->
-            <div class="bg-white border border-slate-200 rounded-2xl p-5">
-              <div class="mb-4">
-                <h3 class="text-sm font-bold text-slate-900">Riwayat Panggilan</h3>
-                <p class="text-xs text-slate-500">Catatan panggilan masuk, keluar, dan pengalihan privasi</p>
+            <!-- Tab Bar Khusus Mobile / Tablet -->
+            <div class="flex lg:hidden border-b border-slate-200 bg-white">
+              <button type="button" id="waCallTabHistory" onclick="setWaCallMobileTab('history')" class="flex-1 py-2.5 text-xs font-bold text-[#008069] border-b-2 border-[#008069] transition">Terbaru</button>
+              <button type="button" id="waCallTabContacts" onclick="setWaCallMobileTab('contacts')" class="flex-1 py-2.5 text-xs font-semibold text-slate-500 border-b-2 border-transparent transition">Kontak</button>
+            </div>
+
+            <!-- Konten Panggilan (2 Kolom di Desktop, Tab di HP/Tablet) -->
+            <div id="waCallGrid" class="grid grid-cols-1 lg:grid-cols-[1fr_1.1fr] min-h-[480px]">
+              <!-- Kolom Riwayat Panggilan -->
+              <div id="waCallHistoryCol" class="lg:border-r border-slate-200 flex flex-col">
+                <div class="hidden lg:flex items-center justify-between px-4 py-2.5 border-b border-slate-100 bg-slate-50/70">
+                  <span class="text-xs font-bold text-slate-700">Terbaru</span>
+                  <span class="text-[11px] text-slate-400">Riwayat masuk, keluar &amp; pengalihan</span>
+                </div>
+                <div id="callHistoryList" class="divide-y divide-slate-100 overflow-y-auto max-h-[540px] scrollbar-thin"></div>
               </div>
-              <div id="callHistoryList" class="space-y-2.5"></div>
+
+              <!-- Kolom Direktori Kontak -->
+              <div id="waCallContactsCol" class="flex flex-col">
+                <div class="hidden lg:flex items-center justify-between px-4 py-2.5 border-b border-slate-100 bg-slate-50/70">
+                  <span class="text-xs font-bold text-slate-700">Kontak Internal</span>
+                  <span class="text-[11px] text-slate-400">Klik ikon telepon untuk memanggil</span>
+                </div>
+                <div id="voipContactsList" class="divide-y divide-slate-100 overflow-y-auto max-h-[540px] scrollbar-thin"></div>
+              </div>
             </div>
           </div>
         </section>
@@ -796,22 +849,30 @@
   </div>
 
   <!-- Modal Panggilan VoIP Aktif -->
-  <div id="activeCallModal" class="hidden fixed inset-0 z-[70] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white border border-slate-200 rounded-3xl max-w-xs w-full p-6 text-center shadow-2xl">
-      <p class="text-[11px] font-semibold uppercase tracking-wider text-teal-700 mb-4">Panggilan Internal WebRTC</p>
-      <div class="w-20 h-20 rounded-full bg-teal-50 border-2 border-teal-600 text-teal-800 flex items-center justify-center text-2xl font-bold mx-auto mb-3 call-pulse" id="callModalAvatar">RP</div>
-      <h3 class="text-lg font-bold text-slate-900" id="callModalName">Rizky Pratama</h3>
-      <p class="text-xs text-slate-500 mb-2" id="callModalRole">Admin Protokoler</p>
-      <p class="text-sm font-mono font-semibold text-teal-700 mb-6" id="callModalTimer">Menghubungkan...</p>
+  <div id="activeCallModal" class="hidden fixed inset-0 z-[70] bg-black/70 backdrop-blur-xs flex items-center justify-center p-0 sm:p-4">
+    <div class="bg-gradient-to-b from-[#0B3B34] via-[#0E2421] to-[#0B141A] text-white sm:rounded-3xl max-w-sm w-full h-full sm:h-auto sm:min-h-[520px] p-8 flex flex-col items-center justify-between text-center shadow-2xl border border-white/10">
+      <div class="space-y-2 w-full">
+        <p class="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-200/80">
+          <i data-lucide="lock" class="w-3 h-3"></i>
+          <span>Terenkripsi end-to-end &bull; VoIP JAMI</span>
+        </p>
+        <h3 class="text-2xl font-bold tracking-tight pt-2" id="callModalName">Rizky Pratama</h3>
+        <p class="text-xs text-emerald-100/75" id="callModalRole">Admin Protokoler</p>
+        <p class="text-sm font-mono font-semibold text-[#25D366] pt-1" id="callModalTimer">Menghubungkan...</p>
+      </div>
 
-      <div class="flex items-center justify-center gap-4">
-        <button type="button" id="callMuteBtn" class="w-12 h-12 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center transition" title="Bisukan Mikrofon">
-          <i data-lucide="mic" class="w-5 h-5"></i>
-        </button>
-        <button type="button" id="callSpeakerBtn" class="w-12 h-12 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center transition" title="Speaker">
+      <div class="my-8">
+        <div class="w-28 h-28 rounded-full bg-white/10 border-2 border-[#25D366]/70 text-white flex items-center justify-center text-3xl font-bold mx-auto overflow-hidden call-pulse shadow-lg" id="callModalAvatar">RP</div>
+      </div>
+
+      <div class="w-full max-w-[260px] bg-white/10 backdrop-blur-md border border-white/10 rounded-full px-5 py-3 flex items-center justify-between">
+        <button type="button" id="callSpeakerBtn" class="w-12 h-12 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition" title="Speaker">
           <i data-lucide="volume-2" class="w-5 h-5"></i>
         </button>
-        <button type="button" id="callEndBtn" class="w-12 h-12 rounded-full bg-rose-600 hover:bg-rose-700 text-white flex items-center justify-center transition shadow-md" title="Akhiri Panggilan">
+        <button type="button" id="callMuteBtn" class="w-12 h-12 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition" title="Bisukan Mikrofon">
+          <i data-lucide="mic" class="w-5 h-5"></i>
+        </button>
+        <button type="button" id="callEndBtn" class="w-12 h-12 rounded-full bg-[#EA0038] hover:bg-rose-700 text-white flex items-center justify-center transition shadow-md" title="Akhiri Panggilan">
           <i data-lucide="phone-off" class="w-5 h-5"></i>
         </button>
       </div>
@@ -856,8 +917,8 @@
       pendingUserPhoto: "",
       pendingSuratUndangan: null,
       notifications: [
-        { id: "n1", text: "Rizal menyetujui agenda Dialog Tokoh Pendidikan (Mekarjaya).", time: "09:10", read: false },
-        { id: "n2", text: "Rizal menyelesaikan laporan Subuh Keliling Sawangan.", time: "07:15", read: false }
+        { id: "n1", text: "Rizky Pratama menyetujui agenda Dialog Tokoh Pendidikan (Mekarjaya).", time: "09:10", read: false },
+        { id: "n2", text: "Dedi Mulyadi menyelesaikan laporan Subuh Keliling Sawangan.", time: "07:15", read: false }
       ],
       users: [
         { id: "u_prinsipal", username: "m_idris", name: "KH. Mohammad Idris", role: "Prinsipal", wilayah: "Kota Depok", wa: "081119452026", avatar: "MI", photo: "", status: "online", active: true },
@@ -1542,84 +1603,131 @@
       return `<div class="${sizeClass} rounded-full bg-teal-50 border border-teal-200 text-teal-800 flex items-center justify-center font-bold ${textClass} shrink-0">${escapeHtml(av)}</div>`;
     }
 
+    function waOpenChatMobile() {
+      const grid = document.getElementById("waChatGrid");
+      if (grid) grid.classList.add("wa-chat-open");
+    }
+
+    function waBackToChatList() {
+      const grid = document.getElementById("waChatGrid");
+      if (grid) grid.classList.remove("wa-chat-open");
+    }
+
+    function setWaCallMobileTab(tab) {
+      const grid = document.getElementById("waCallGrid");
+      const hBtn = document.getElementById("waCallTabHistory");
+      const cBtn = document.getElementById("waCallTabContacts");
+      if (!grid || !hBtn || !cBtn) return;
+      if (tab === "contacts") {
+        grid.classList.add("wa-call-contacts");
+        cBtn.className = "flex-1 py-2.5 text-xs font-bold text-[#008069] border-b-2 border-[#008069] transition";
+        hBtn.className = "flex-1 py-2.5 text-xs font-semibold text-slate-500 border-b-2 border-transparent transition";
+      } else {
+        grid.classList.remove("wa-call-contacts");
+        hBtn.className = "flex-1 py-2.5 text-xs font-bold text-[#008069] border-b-2 border-[#008069] transition";
+        cBtn.className = "flex-1 py-2.5 text-xs font-semibold text-slate-500 border-b-2 border-transparent transition";
+      }
+    }
+
     function renderChat() {
       const otherUsers = state.users.filter(u => u.id !== state.currentUserId && u.active);
+      const q = (document.getElementById("waChatSearchInput")?.value || "").trim().toLowerCase();
+
       document.getElementById("chatUserIconsRow").innerHTML = otherUsers.map(u => {
         const firstName = u.name.replace(/^(KH\.|H\.|Hj\.|Drs\.)\s*/i, "").split(" ")[0];
         const isCurrentDm = state.activeChatRoomId === "dm_" + u.id || (state.chatRooms.find(r => r.id === state.activeChatRoomId && r.type === "1-on-1" && r.targetUserId === u.id));
         return `
-          <button type="button" onclick="startDirectChat('${u.id}')" title="Chat 1-on-1 dengan ${escapeHtml(u.name)} (${escapeHtml(u.role)})" class="flex flex-col items-center gap-1 shrink-0 group p-1 rounded-xl transition ${isCurrentDm ? 'bg-teal-50 ring-1 ring-teal-500' : 'hover:bg-white'}">
+          <button type="button" onclick="startDirectChat('${u.id}'); waOpenChatMobile();" title="Chat 1-on-1 dengan ${escapeHtml(u.name)} (${escapeHtml(u.role)})" class="flex flex-col items-center gap-1 shrink-0 group px-1 py-0.5 rounded-xl transition ${isCurrentDm ? 'bg-emerald-50 ring-1 ring-[#00A884]' : 'hover:bg-slate-50'}">
             <div class="relative">
               ${renderUserAvatarHtml(u, "w-10 h-10", "text-xs")}
-              <span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border-2 border-white ${u.status === 'online' ? 'bg-emerald-500' : 'bg-amber-500'}"></span>
+              <span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border-2 border-white ${u.status === 'online' ? 'bg-[#25D366]' : 'bg-amber-400'}"></span>
             </div>
-            <span class="text-[10px] font-medium text-slate-700 group-hover:text-teal-800 max-w-[54px] truncate">${escapeHtml(firstName)}</span>
+            <span class="text-[10px] font-medium text-slate-700 group-hover:text-[#008069] max-w-[54px] truncate">${escapeHtml(firstName)}</span>
           </button>
         `;
       }).join("");
 
-      document.getElementById("chatRoomList").innerHTML = state.chatRooms.map(r => {
+      const filteredRooms = state.chatRooms.filter(r => !q || (r.name || "").toLowerCase().includes(q));
+      document.getElementById("chatRoomList").innerHTML = filteredRooms.length ? filteredRooms.map(r => {
         const active = r.id === state.activeChatRoomId;
         const u = r.type === "1-on-1" ? state.users.find(x => x.id === r.targetUserId) : null;
+        const msgs = state.chatMessages[r.id] || [];
+        const last = msgs[msgs.length - 1];
+        const preview = last ? (last.text || (last.card ? last.card.title : "")) : r.type;
+        const lastTime = last ? last.time : "";
         return `
-          <button type="button" onclick="selectChatRoom('${r.id}')" class="w-full text-left p-3.5 hover:bg-slate-50 transition flex items-center justify-between gap-2 ${active ? 'bg-teal-50/70 border-l-4 border-teal-700' : ''}">
-            <div class="flex items-center gap-2.5 min-w-0">
+          <button type="button" onclick="selectChatRoom('${r.id}'); waOpenChatMobile();" class="w-full text-left px-3.5 py-3 hover:bg-[#F5F6F6] transition flex items-center justify-between gap-3 ${active ? 'bg-[#F0F2F5]' : 'bg-white'}">
+            <div class="flex items-center gap-3 min-w-0">
               ${r.type === "Grup"
-                ? `<div class="w-9 h-9 rounded-full bg-slate-100 border border-slate-200 text-slate-700 flex items-center justify-center shrink-0"><i data-lucide="users" class="w-4 h-4"></i></div>`
-                : renderUserAvatarHtml(u, "w-9 h-9", "text-[11px]")
+                ? `<div class="w-11 h-11 rounded-full bg-[#DFE5E7] text-slate-600 flex items-center justify-center shrink-0"><i data-lucide="users" class="w-5 h-5"></i></div>`
+                : `<div class="relative shrink-0">${renderUserAvatarHtml(u, "w-11 h-11", "text-xs")}${u && u.status === "online" ? `<span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-[#25D366] border-2 border-white"></span>` : ""}</div>`
               }
               <div class="min-w-0">
-                <p class="text-xs font-bold text-slate-900 truncate">${escapeHtml(r.name)}</p>
-                <p class="text-[11px] text-slate-500">${r.type}</p>
+                <p class="text-[13px] font-semibold text-slate-900 truncate">${escapeHtml(r.name)}</p>
+                <p class="text-xs text-slate-500 truncate mt-0.5">${escapeHtml(preview)}</p>
               </div>
             </div>
-            ${r.unread > 0 ? `<span class="px-2 py-0.5 text-[10px] font-bold bg-teal-700 text-white rounded-full shrink-0">${r.unread}</span>` : ""}
+            <div class="flex flex-col items-end gap-1 shrink-0">
+              <span class="text-[10px] ${r.unread > 0 ? 'text-[#00A884] font-semibold' : 'text-slate-400'}">${escapeHtml(lastTime)}</span>
+              ${r.unread > 0 ? `<span class="min-w-[18px] h-[18px] px-1 text-[10px] font-bold bg-[#25D366] text-white rounded-full flex items-center justify-center">${r.unread}</span>` : ""}
+            </div>
           </button>
         `;
-      }).join("");
+      }).join("") : `<p class="p-6 text-center text-xs text-slate-400">Tidak ada percakapan yang cocok.</p>`;
 
       const room = state.chatRooms.find(r => r.id === state.activeChatRoomId) || state.chatRooms[0];
+      if (!room) return;
       const targetUser = state.users.find(u => u.id === room.targetUserId);
 
       document.getElementById("chatHeader").innerHTML = `
         <div class="flex items-center gap-2.5 min-w-0">
+          <button type="button" onclick="waBackToChatList()" class="lg:hidden p-1.5 -ml-1 rounded-full hover:bg-white/15 text-white shrink-0" title="Kembali ke daftar chat">
+            <i data-lucide="arrow-left" class="w-5 h-5"></i>
+          </button>
           ${room.type === "Grup"
-            ? `<div class="w-9 h-9 rounded-full bg-slate-100 border border-slate-200 text-slate-700 flex items-center justify-center shrink-0"><i data-lucide="users" class="w-4 h-4"></i></div>`
+            ? `<div class="w-9 h-9 rounded-full bg-white/20 lg:bg-[#DFE5E7] text-white lg:text-slate-600 flex items-center justify-center shrink-0"><i data-lucide="users" class="w-4 h-4"></i></div>`
             : renderUserAvatarHtml(targetUser, "w-9 h-9", "text-[11px]")
           }
           <div class="min-w-0">
-            <p class="text-sm font-bold text-slate-900 truncate">${escapeHtml(room.name)}</p>
-            <p class="text-[11px] text-emerald-600 font-medium">${room.type === "Grup" ? "Grup Koordinasi Aktif" : "Online • Chat 1-on-1"}</p>
+            <p class="text-sm font-semibold truncate">${escapeHtml(room.name)}</p>
+            <p class="text-[11px] text-white/80 lg:text-slate-500 truncate">${room.type === "Grup" ? "Grup Koordinasi Internal" : (targetUser && targetUser.status === "online" ? "online" : "terakhir dilihat baru-baru ini")}</p>
           </div>
         </div>
-        ${targetUser && targetUser.id !== state.currentUserId ? `
-          <button type="button" onclick="startVoipCall('${targetUser.id}')" class="px-3 py-1.5 bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5 shrink-0">
-            <i data-lucide="phone-call" class="w-3.5 h-3.5"></i>
-            <span>Telepon</span>
-          </button>
-        ` : ""}
+        <div class="flex items-center gap-1 shrink-0">
+          ${targetUser && targetUser.id !== state.currentUserId ? `
+            <button type="button" onclick="startVoipCall('${targetUser.id}')" class="p-2 rounded-full hover:bg-white/15 lg:hover:bg-slate-200/80 text-white lg:text-[#008069] transition" title="Panggilan Suara VoIP">
+              <i data-lucide="phone" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+            </button>
+          ` : ""}
+        </div>
       `;
 
       const msgs = state.chatMessages[room.id] || [];
       const listEl = document.getElementById("chatMessagesList");
-      listEl.innerHTML = msgs.map(m => {
+      const dayPill = `<div class="flex justify-center mb-2"><span class="px-3 py-1 rounded-lg bg-white/90 text-[11px] font-medium text-slate-600 shadow-2xs">HARI INI</span></div>`;
+      const bubbles = msgs.map(m => {
         const isMe = m.senderId === state.currentUserId;
         const sender = state.users.find(u => u.id === m.senderId);
         return `
-          <div class="flex flex-col ${isMe ? 'items-end' : 'items-start'}">
-            <span class="text-[10px] text-slate-400 mb-1">${isMe ? 'Anda' : escapeHtml(sender ? sender.name : 'Pengguna')} &bull; ${m.time}</span>
-            <div class="max-w-[85%] sm:max-w-[75%] rounded-2xl px-3.5 py-2.5 text-xs sm:text-sm ${isMe ? 'bg-teal-700 text-white rounded-br-xs' : 'bg-white border border-slate-200 text-slate-800 rounded-bl-xs'}">
-              <p>${escapeHtml(m.text)}</p>
+          <div class="flex ${isMe ? 'justify-end' : 'justify-start'}">
+            <div class="max-w-[86%] sm:max-w-[70%] rounded-xl px-3 py-2 text-[13px] leading-snug shadow-2xs ${isMe ? 'wa-bubble-out text-slate-900 rounded-tr-none' : 'wa-bubble-in bg-white text-slate-900 rounded-tl-none'}">
+              ${!isMe && room.type === "Grup" ? `<p class="text-[11px] font-bold text-[#008069] mb-0.5">${escapeHtml(sender ? sender.name : 'Pengguna')}</p>` : ""}
+              <p class="whitespace-pre-wrap break-words">${escapeHtml(m.text)}</p>
               ${m.card ? `
-                <div class="mt-2 p-2.5 rounded-xl ${isMe ? 'bg-teal-800/80 text-white' : 'bg-slate-50 border border-slate-200 text-slate-800'} text-xs">
-                  <p class="font-bold">${escapeHtml(m.card.title)}</p>
-                  <p class="opacity-85 text-[11px]">${escapeHtml(m.card.subtitle)}</p>
+                <div class="mt-2 p-2.5 rounded-lg ${isMe ? 'bg-[#C6F2BE]' : 'bg-slate-50 border border-slate-200/70'} text-xs">
+                  <p class="font-bold text-slate-900">${escapeHtml(m.card.title)}</p>
+                  <p class="text-slate-600 text-[11px] mt-0.5">${escapeHtml(m.card.subtitle)}</p>
                 </div>
               ` : ""}
+              <div class="flex items-center justify-end gap-1 mt-1 -mb-0.5">
+                <span class="text-[10px] text-slate-500/90">${escapeHtml(m.time || "")}</span>
+                ${isMe ? `<i data-lucide="check-check" class="w-3.5 h-3.5 text-[#53BDEB]"></i>` : ""}
+              </div>
             </div>
           </div>
         `;
       }).join("");
+      listEl.innerHTML = dayPill + (bubbles || `<p class="text-center text-xs text-slate-500/80 py-6">Belum ada pesan. Mulai koordinasi di sini.</p>`);
       listEl.scrollTop = listEl.scrollHeight;
       lucide.createIcons();
     }
@@ -1633,49 +1741,64 @@
     }
 
     // =========================================================
-    // RENDER: TELEPON VOIP & LOGIKA PRIVASI PRINSIPAL
+    // RENDER: TELEPON VOIP (GAYA WHATSAPP CALLS)
     // =========================================================
     function renderTelepon() {
       const contacts = state.users.filter(u => u.id !== state.currentUserId && u.active);
       document.getElementById("voipContactsList").innerHTML = contacts.map(u => {
         let statusText = u.status === "online" ? "Tersedia" : "Sedang Rapat";
-        let statusColor = u.status === "online" ? "text-emerald-600" : "text-amber-600";
+        let statusColor = u.status === "online" ? "text-[#00A884]" : "text-amber-600";
         if (u.role === "Prinsipal" && state.prinsipalDndMode !== "available") {
           statusText = state.prinsipalDndMode === "restricted" ? "Hanya Protokoler & Super Admin" : "Jangan Ganggu";
           statusColor = "text-rose-600";
         }
         return `
-          <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 flex items-center justify-between gap-3">
+          <div class="px-4 py-3 hover:bg-[#F5F6F6] transition flex items-center justify-between gap-3">
             <div class="flex items-center gap-3 min-w-0">
-              <div class="w-10 h-10 rounded-full bg-teal-50 border border-teal-200 text-teal-800 flex items-center justify-center font-bold text-xs shrink-0">${u.avatar}</div>
+              <div class="relative shrink-0">
+                ${renderUserAvatarHtml(u, "w-11 h-11", "text-xs")}
+                <span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border-2 border-white ${u.status === 'online' ? 'bg-[#25D366]' : 'bg-amber-400'}"></span>
+              </div>
               <div class="min-w-0">
-                <p class="text-sm font-bold text-slate-900 truncate">${escapeHtml(u.name)}</p>
+                <p class="text-[13px] font-semibold text-slate-900 truncate">${escapeHtml(u.name)}</p>
                 <p class="text-xs text-slate-500 truncate">${escapeHtml(u.role)} &bull; <span class="${statusColor} font-medium">${statusText}</span></p>
               </div>
             </div>
-            <button type="button" onclick="startVoipCall('${u.id}')" class="px-3.5 py-2 bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5 shrink-0">
-              <i data-lucide="phone-call" class="w-3.5 h-3.5"></i>
-              <span>Panggil</span>
-            </button>
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" onclick="startDirectChat('${u.id}'); switchView('chat'); waOpenChatMobile();" class="p-2 rounded-full hover:bg-slate-200/70 text-slate-500 transition" title="Kirim Pesan">
+                <i data-lucide="message-circle" class="w-4 h-4"></i>
+              </button>
+              <button type="button" onclick="startVoipCall('${u.id}')" class="p-2 rounded-full hover:bg-emerald-50 text-[#008069] transition" title="Panggil Suara">
+                <i data-lucide="phone" class="w-4 h-4"></i>
+              </button>
+            </div>
           </div>
         `;
       }).join("");
 
-      document.getElementById("callHistoryList").innerHTML = state.callLogs.map(c => {
+      document.getElementById("callHistoryList").innerHTML = state.callLogs.length ? state.callLogs.map(c => {
         const u = state.users.find(x => x.id === c.withUserId);
+        const isOk = c.status === "Terhubung";
         return `
-          <div class="p-3 rounded-xl border border-slate-200 flex items-center justify-between gap-3 text-xs">
-            <div>
-              <p class="font-bold text-slate-900">${u ? escapeHtml(u.name) : "Pengguna"}</p>
-              <p class="text-slate-500">${c.direction} &bull; ${c.time}</p>
+          <div class="px-4 py-3 hover:bg-[#F5F6F6] transition flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              ${u ? renderUserAvatarHtml(u, "w-11 h-11", "text-xs") : `<div class="w-11 h-11 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center font-bold text-xs shrink-0">?</div>`}
+              <div class="min-w-0">
+                <p class="text-[13px] font-semibold ${isOk ? 'text-slate-900' : 'text-rose-600'} truncate">${u ? escapeHtml(u.name) : "Pengguna"}</p>
+                <p class="text-xs text-slate-500 flex items-center gap-1 truncate mt-0.5">
+                  <i data-lucide="${isOk ? 'arrow-up-right' : 'arrow-down-left'}" class="w-3.5 h-3.5 shrink-0 ${isOk ? 'text-[#00A884]' : 'text-rose-500'}"></i>
+                  <span>${escapeHtml(c.direction)} &bull; ${escapeHtml(c.time)} &bull; ${escapeHtml(c.duration)}</span>
+                </p>
+              </div>
             </div>
-            <div class="text-right">
-              <span class="font-semibold ${c.status === 'Terhubung' ? 'text-emerald-700' : 'text-amber-700'}">${c.status}</span>
-              <p class="text-slate-400 font-mono">${c.duration}</p>
-            </div>
+            ${u ? `
+              <button type="button" onclick="startVoipCall('${u.id}')" class="p-2 rounded-full hover:bg-emerald-50 text-[#008069] shrink-0 transition" title="Panggil Balik">
+                <i data-lucide="phone" class="w-4 h-4"></i>
+              </button>
+            ` : ""}
           </div>
         `;
-      }).join("");
+      }).join("") : `<p class="p-6 text-center text-xs text-slate-400">Belum ada riwayat panggilan.</p>`;
       lucide.createIcons();
     }
 
@@ -1705,7 +1828,12 @@
       state.activeCallTargetId = target.id;
       state.callSeconds = 0;
       state.callMuted = false;
-      document.getElementById("callModalAvatar").textContent = target.avatar;
+      const avEl = document.getElementById("callModalAvatar");
+      if (target.photo) {
+        avEl.innerHTML = `<img src="${target.photo}" alt="${escapeHtml(target.name)}" class="w-full h-full object-cover" />`;
+      } else {
+        avEl.textContent = target.avatar;
+      }
       document.getElementById("callModalName").textContent = target.name;
       document.getElementById("callModalRole").textContent = target.role;
       document.getElementById("callModalTimer").textContent = "Menghubungkan...";
@@ -2879,4 +3007,5 @@
   </script>
 </body>
 </html>
+
 
