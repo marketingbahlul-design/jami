@@ -1570,13 +1570,27 @@
     // =========================================================
     // RENDER: CHAT ANTAR-PENGGUNA
     // =========================================================
+    window.getDmRoomId = function(idA, idB) {
+      return "dm_" + [String(idA), String(idB)].sort().join("__");
+    };
+
+    window.resolveDmPartnerId = function(room) {
+      if (!room || room.type !== "1-on-1") return null;
+      if (room.id && room.id.startsWith("dm_") && room.id.includes("__")) {
+        const parts = room.id.slice(3).split("__");
+        return parts.find(p => p !== String(state.currentUserId)) || room.targetUserId || null;
+      }
+      return room.targetUserId || null;
+    };
+
     window.startDirectChat = function(userId) {
       const target = state.users.find(u => u.id === userId);
       if (!target) return;
-      let room = state.chatRooms.find(r => r.type === "1-on-1" && r.targetUserId === userId);
+      const dmId = window.getDmRoomId(state.currentUserId, userId);
+      let room = state.chatRooms.find(r => r.id === dmId || (r.type === "1-on-1" && window.resolveDmPartnerId(r) === userId));
       if (!room) {
         room = {
-          id: "dm_" + userId,
+          id: dmId,
           name: `${target.name} (${target.role})`,
           type: "1-on-1",
           unread: 0,
@@ -1647,10 +1661,24 @@
         `;
       }).join("");
 
-      const filteredRooms = state.chatRooms.filter(r => !q || (r.name || "").toLowerCase().includes(q));
+      const visibleRooms = state.chatRooms.filter(r => {
+        if (r.type === "Grup") return true;
+        if (r.id && r.id.startsWith("dm_") && r.id.includes("__")) {
+          const parts = r.id.slice(3).split("__");
+          return parts.includes(String(state.currentUserId));
+        }
+        return true;
+      });
+      const filteredRooms = visibleRooms.filter(r => {
+        const partnerId = r.type === "1-on-1" ? window.resolveDmPartnerId(r) : null;
+        const partner = partnerId ? state.users.find(x => x.id === partnerId) : null;
+        const displayName = partner ? `${partner.name} (${partner.role})` : (r.name || "");
+        return !q || displayName.toLowerCase().includes(q);
+      });
       document.getElementById("chatRoomList").innerHTML = filteredRooms.length ? filteredRooms.map(r => {
         const active = r.id === state.activeChatRoomId;
-        const u = r.type === "1-on-1" ? state.users.find(x => x.id === r.targetUserId) : null;
+        const u = r.type === "1-on-1" ? state.users.find(x => x.id === window.resolveDmPartnerId(r)) : null;
+        const displayRoomName = u ? `${u.name} (${u.role})` : r.name;
         const msgs = state.chatMessages[r.id] || [];
         const last = msgs[msgs.length - 1];
         const preview = last ? (last.text || (last.card ? last.card.title : "")) : r.type;
@@ -1663,7 +1691,7 @@
                 : `<div class="relative shrink-0">${renderUserAvatarHtml(u, "w-11 h-11", "text-xs")}${u && u.status === "online" ? `<span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-[#25D366] border-2 border-white"></span>` : ""}</div>`
               }
               <div class="min-w-0">
-                <p class="text-[13px] font-semibold text-slate-900 truncate">${escapeHtml(r.name)}</p>
+                <p class="text-[13px] font-semibold text-slate-900 truncate">${escapeHtml(displayRoomName)}</p>
                 <p class="text-xs text-slate-500 truncate mt-0.5">${escapeHtml(preview)}</p>
               </div>
             </div>
@@ -1677,7 +1705,8 @@
 
       const room = state.chatRooms.find(r => r.id === state.activeChatRoomId) || state.chatRooms[0];
       if (!room) return;
-      const targetUser = state.users.find(u => u.id === room.targetUserId);
+      const targetUser = room.type === "1-on-1" ? state.users.find(u => u.id === window.resolveDmPartnerId(room)) : null;
+      const headerTitle = targetUser ? `${targetUser.name} (${targetUser.role})` : room.name;
 
       document.getElementById("chatHeader").innerHTML = `
         <div class="flex items-center gap-2.5 min-w-0">
@@ -1689,7 +1718,7 @@
             : renderUserAvatarHtml(targetUser, "w-9 h-9", "text-[11px]")
           }
           <div class="min-w-0">
-            <p class="text-sm font-semibold truncate">${escapeHtml(room.name)}</p>
+            <p class="text-sm font-semibold truncate">${escapeHtml(headerTitle)}</p>
             <p class="text-[11px] text-white/80 lg:text-slate-500 truncate">${room.type === "Grup" ? "Grup Koordinasi Internal" : (targetUser && targetUser.status === "online" ? "online" : "terakhir dilihat baru-baru ini")}</p>
           </div>
         </div>
@@ -2724,16 +2753,28 @@
             tenggat: tl.tenggat, selesai: Boolean(tl.selesai)
           }));
         }
+        const prevUnread = {};
+        (state.chatRooms || []).forEach(r => { prevUnread[r.id] = r.unread || 0; });
         if (roomsRes.data && roomsRes.data.length) {
-          state.chatRooms = roomsRes.data.map(r => ({ id: r.id, name: r.name, type: r.type, unread: 0, targetUserId: r.target_user_id || null }));
+          state.chatRooms = roomsRes.data.map(r => ({
+            id: r.id, name: r.name, type: r.type,
+            unread: prevUnread[r.id] || 0,
+            targetUserId: r.target_user_id || null
+          }));
+        } else {
+          state.chatRooms = [{ id: "grup_utama", name: "Koordinasi Utama Depok", type: "Grup", unread: 0, targetUserId: null }];
         }
         if (msgRes.data) {
           const grouped = {};
           msgRes.data.forEach(m => {
             if (!grouped[m.room_id]) grouped[m.room_id] = [];
-            grouped[m.room_id].push({ id: String(m.id), senderId: m.sender_id, time: m.created_at ? m.created_at.slice(11, 16) : "", text: m.text, card: m.card_json || null });
+            const timeStr = m.created_at ? new Date(m.created_at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) : "";
+            grouped[m.room_id].push({ id: String(m.id), senderId: m.sender_id, time: timeStr, text: m.text, card: m.card_json || null });
           });
           state.chatMessages = grouped;
+        }
+        if (!state.chatRooms.some(r => r.id === state.activeChatRoomId)) {
+          state.activeChatRoomId = state.chatRooms[0].id;
         }
         updateUserUI();
         if (!silent) switchView(state.currentView);
@@ -2758,9 +2799,31 @@
               pushNotification(p.eventType === "INSERT" ? `Tokoh baru dicatat: ${p.new.nama || ""}` : `Data tokoh diperbarui: ${(p.new && p.new.nama) || ""}`);
               syncAllFromSupabase(true);
             })
-            .on("postgres_changes", { event: "INSERT", schema: "public", table: "chat_messages" }, (p) => {
-              if (p.new.sender_id !== state.currentUserId) pushNotification("Pesan chat baru masuk.");
+            .on("postgres_changes", { event: "*", schema: "public", table: "chat_rooms" }, () => {
               syncAllFromSupabase(true);
+            })
+            .on("postgres_changes", { event: "INSERT", schema: "public", table: "chat_messages" }, (p) => {
+              const m = p.new;
+              if (!m) return;
+              const isMe = m.sender_id === state.currentUserId;
+              const timeStr = m.created_at ? new Date(m.created_at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) : "Baru saja";
+              if (!state.chatMessages[m.room_id]) state.chatMessages[m.room_id] = [];
+              if (!state.chatMessages[m.room_id].some(x => String(x.id) === String(m.id))) {
+                state.chatMessages[m.room_id].push({
+                  id: String(m.id), senderId: m.sender_id, time: timeStr, text: m.text, card: m.card_json || null
+                });
+              }
+              if (!isMe && state.activeChatRoomId !== m.room_id) {
+                const r = state.chatRooms.find(x => x.id === m.room_id);
+                if (r) r.unread = (r.unread || 0) + 1;
+              }
+              if (!isMe) {
+                const sender = state.users.find(u => u.id === m.sender_id);
+                pushNotification(`Pesan baru dari ${sender ? sender.name : "tim"}: ${(m.text || "").slice(0, 48)}`);
+              }
+              updateUserUI();
+              if (state.currentView === "chat") renderChat();
+              if (!state.chatRooms.some(x => x.id === m.room_id)) syncAllFromSupabase(true);
             })
             .on("postgres_changes", { event: "*", schema: "public", table: "profiles" }, () => syncAllFromSupabase(true))
             .on("postgres_changes", { event: "*", schema: "public", table: "tindak_lanjut" }, () => syncAllFromSupabase(true))
@@ -2993,6 +3056,112 @@
         await syncAllFromSupabase(true);
       };
 
+
+      // Pastikan ruang chat tersedia di Supabase sebelum mengirim pesan
+      async function ensureChatRoomInSupabase(room) {
+        if (!room || !room.id) return false;
+        const payload = {
+          id: room.id,
+          name: room.type === "Grup" ? (room.name || "Koordinasi Utama Depok") : "Percakapan 1-on-1",
+          type: room.type || "Grup",
+          target_user_id: room.type === "1-on-1" && room.targetUserId && room.targetUserId.includes("-") ? room.targetUserId : null
+        };
+        const { error } = await sb.from("chat_rooms").upsert(payload, { onConflict: "id" });
+        if (error) {
+          showToast("Gagal menyiapkan ruang chat: " + error.message, "error");
+          return false;
+        }
+        return true;
+      }
+
+      async function sendChatMessageToSupabase(text, cardObj = null) {
+        let room = state.chatRooms.find(r => r.id === state.activeChatRoomId) || state.chatRooms[0];
+        if (!room) {
+          room = { id: "grup_utama", name: "Koordinasi Utama Depok", type: "Grup", unread: 0, targetUserId: null };
+          state.chatRooms.push(room);
+          state.activeChatRoomId = room.id;
+        }
+        const okRoom = await ensureChatRoomInSupabase(room);
+        if (!okRoom) return false;
+
+        const { data, error } = await sb.from("chat_messages").insert({
+          room_id: room.id,
+          sender_id: state.currentUserId,
+          text: text,
+          card_json: cardObj || null
+        }).select().single();
+
+        if (error) {
+          showToast("Pesan gagal terkirim: " + error.message, "error");
+          return false;
+        }
+
+        if (data) {
+          if (!state.chatMessages[room.id]) state.chatMessages[room.id] = [];
+          if (!state.chatMessages[room.id].some(x => String(x.id) === String(data.id))) {
+            const timeStr = data.created_at ? new Date(data.created_at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) : "Baru saja";
+            state.chatMessages[room.id].push({
+              id: String(data.id), senderId: data.sender_id, time: timeStr, text: data.text, card: data.card_json || null
+            });
+          }
+          renderChat();
+        }
+        return true;
+      }
+
+      // Override kirim pesan & kartu chat agar langsung tersimpan & realtime ke semua akun
+      const chatFormEl = document.getElementById("chatSendForm");
+      if (chatFormEl) {
+        chatFormEl.addEventListener("submit", async function (e) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          const inp = document.getElementById("chatMessageInput");
+          const txt = (inp.value || "").trim();
+          if (!txt) return;
+          inp.disabled = true;
+          const ok = await sendChatMessageToSupabase(txt, null);
+          inp.disabled = false;
+          if (ok) {
+            inp.value = "";
+            inp.focus();
+          }
+        }, true);
+      }
+
+      const shareJadwalBtnEl = document.getElementById("shareJadwalToChatBtn");
+      if (shareJadwalBtnEl) {
+        shareJadwalBtnEl.addEventListener("click", async function (e) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          const j = state.jadwal.find(x => !x.isInternal);
+          if (!j) { showToast("Belum ada jadwal publik untuk dibagikan.", "error"); return; }
+          await sendChatMessageToSupabase("Berikut kartu agenda yang dibagikan:", {
+            type: "jadwal", title: j.judul, subtitle: `${j.tanggal} • ${j.mulai} • ${formatLokasiWilayah(j)}`
+          });
+        }, true);
+      }
+
+      const shareTokohBtnEl = document.getElementById("shareTokohToChatBtn");
+      if (shareTokohBtnEl) {
+        shareTokohBtnEl.addEventListener("click", async function (e) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          const t = state.tokoh[0];
+          if (!t) { showToast("Belum ada data tokoh untuk dibagikan.", "error"); return; }
+          await sendChatMessageToSupabase("Berikut profil tokoh untuk koordinasi:", {
+            type: "tokoh", title: t.nama, subtitle: `${t.org} • Kel. ${t.kelurahan}, ${t.kecamatan}`
+          });
+        }, true);
+      }
+
+      // Sinkronisasi ruang DM 1-on-1 simetris saat klik ikon kontak
+      const origStartDirectChat = window.startDirectChat;
+      window.startDirectChat = function (userId) {
+        if (typeof origStartDirectChat === "function") origStartDirectChat(userId);
+        const room = state.chatRooms.find(r => r.id === state.activeChatRoomId);
+        if (room) ensureChatRoomInSupabase(room);
+      };
+
       loadLoginSideImageFromDB();
       sb.auth.getSession().then(async ({ data }) => {
         if (data && data.session && data.session.user) {
@@ -3007,5 +3176,6 @@
   </script>
 </body>
 </html>
+
 
 
