@@ -3214,7 +3214,7 @@
 
             state.pendingSuratUndangan = null;
             document.getElementById("jEditId").value = "";
-            closeModal("newJadwalModal");
+            closeModal("addJadwalModal");
             jadwalFormEl.reset();
             showToast(editId ? "Jadwal berhasil diperbarui di Supabase." : "Jadwal baru berhasil disimpan ke Supabase.");
             await syncAllFromSupabase(true);
@@ -3283,7 +3283,7 @@
 
             state.pendingTokohPhoto = "";
             document.getElementById("tEditId").value = "";
-            closeModal("newTokohModal");
+            closeModal("addTokohModal");
             tokohFormEl.reset();
             showToast(editId ? "Data tokoh berhasil diperbarui." : "Tokoh baru berhasil disimpan.");
             await syncAllFromSupabase(true);
